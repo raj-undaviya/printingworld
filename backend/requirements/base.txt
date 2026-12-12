@@ -1,0 +1,21 @@
+# Verified compatible stack for Python 3.13 + Django 5.2 LTS + Official Django MongoDB Backend
+# Compatibility matrix verified against PyPI metadata:
+# - django-mongodb-backend==5.2.4 requires django>=5.2,<6.0 and pymongo>=4.7,<5.0
+# - djangorestframework==3.18.3 requires django>=5.2
+# - djangorestframework-simplejwt==5.5.1 supports Django 5.2
+
+Django==5.2.20
+django-mongodb-backend==5.2.4
+pymongo==4.20.2
+dnspython==2.9.2
+
+djangorestframework==3.18.3
+djangorestframework-simplejwt==5.5.1
+drf-spectacular==0.30.0
+django-cors-headers==4.9.0
+
+celery==5.7.0
+redis==8.2.0
+django-redis==7.0.0
+python-dotenv==1.2.4
+whitenoise==6.12.0

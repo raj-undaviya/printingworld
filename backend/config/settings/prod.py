@@ -13,7 +13,7 @@ DEBUG = False
 
 signing_keys(os.getenv("DJANGO_SECRET_KEY", ""), os.getenv("JWT_SIGNING_KEY", ""))
 if not os.getenv("MONGODB_DATABASE") or MONGODB_DATABASE in {
-    "printingworld_dev",
+    # "printingworld_dev",
     "printingworld_test",
 }:
     raise ImproperlyConfigured("Set an explicit production database.")

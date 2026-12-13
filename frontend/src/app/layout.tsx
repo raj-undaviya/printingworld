@@ -2,7 +2,11 @@ import "@fontsource-variable/inter/index.css";
 import "./globals.css";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "sonner";
-export const metadata = { title: "PrintingWorld" };
+export const metadata = {
+  applicationName: "PrintingWorld",
+  title: "PrintingWorld",
+  description: "PrintingWorld — Engineering Beyond Dimensions",
+};
 export default function RootLayout({
   children,
 }: {

@@ -77,9 +77,9 @@ export function ErrorState({
     </Alert>
   );
 }
-type OverlayProps = {
+type OverlayProps<Title = string> = {
   trigger: ReactElement;
-  title: string;
+  title: Title;
   children: ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -91,7 +91,7 @@ export function Dialog({
   open,
   onOpenChange,
   side = false,
-}: OverlayProps & { side?: boolean }) {
+}: OverlayProps<string | ReactElement> & { side?: boolean }) {
   return (
     <Modal.Root open={open} onOpenChange={onOpenChange}>
       <Modal.Trigger asChild>{trigger}</Modal.Trigger>
@@ -120,7 +120,7 @@ export function Dialog({
     </Modal.Root>
   );
 }
-export function Sheet(props: OverlayProps) {
+export function Sheet(props: OverlayProps<string | ReactElement>) {
   return <Dialog {...props} side />;
 }
 export { Sheet as Drawer };
@@ -169,15 +169,25 @@ export function Popover({ trigger, title, children, ...props }: OverlayProps) {
 export function DropdownMenu({
   trigger,
   items,
+  modal = true,
 }: {
+  modal?: boolean;
   trigger: ReactElement;
   items: { label: string; onSelect: () => void; disabled?: boolean }[];
 }) {
   return (
-    <Menu.Root>
+    <Menu.Root modal={modal}>
       <Menu.Trigger asChild>{trigger}</Menu.Trigger>
       <Menu.Portal>
         <Menu.Content
+          onKeyDownCapture={(event) => {
+            // Radix consumes Tab. For a non-modal menu, resume native traversal
+            // from the trigger instead of trapping focus in the portal.
+            if (!modal && event.key === "Tab") {
+              event.stopPropagation();
+              document.getElementById(event.currentTarget.getAttribute("aria-labelledby") ?? "")?.focus();
+            }
+          }}
           className="floating min-w-40 p-1"
           collisionPadding={10}
           sideOffset={4}

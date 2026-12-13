@@ -1,9 +1,11 @@
 """Base Django settings for PrintingWorld ERP."""
 
 import os
+import secrets
 from datetime import timedelta
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -18,7 +20,7 @@ def env_list(name: str, default: str = "") -> list[str]:
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
-SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-insecure-change-me-in-production")
+SECRET_KEY = os.getenv("DJANGO_SECRET_KEY") or secrets.token_urlsafe(64)
 DEBUG = os.getenv("DJANGO_DEBUG", "False").lower() in ("true", "1", "yes")
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 
@@ -80,6 +82,7 @@ DATABASES = {
         "ENGINE": "django_mongodb_backend",
         "HOST": MONGODB_URI,
         "NAME": MONGODB_DATABASE,
+        "OPTIONS": {"serverSelectionTimeoutMS": 5000, "connectTimeoutMS": 5000},
     }
 }
 
@@ -156,7 +159,7 @@ SIMPLE_JWT = {
     "ROTATE_REFRESH_TOKENS": True,
     "UPDATE_LAST_LOGIN": True,
     "ALGORITHM": "HS256",
-    "SIGNING_KEY": SECRET_KEY,
+    "SIGNING_KEY": os.getenv("JWT_SIGNING_KEY") or SECRET_KEY,
     "AUTH_HEADER_TYPES": ("Bearer",),
     "USER_ID_FIELD": "id",
     "USER_ID_CLAIM": "user_id",
@@ -204,4 +207,24 @@ LOGGING = {
         "handlers": ["console"],
         "level": os.getenv("LOG_LEVEL", "INFO"),
     },
+}
+
+# Counts per fixed window. The proxy's socket address is authoritative by default.
+AUTH_WINDOW_SECONDS = int(os.getenv("AUTH_WINDOW_SECONDS", "60"))
+AUTH_LIMITS = {
+    scope: (
+        int(os.getenv(f"AUTH_{scope}_IP", ip)),
+        int(os.getenv(f"AUTH_{scope}_SUBJECT", subject)),
+    )
+    for scope, ip, subject in [
+        ("LOGIN", 120, 6), ("REFRESH", 600, 12), ("RECOVERY", 60, 3), ("RESET", 60, 5)
+    ]
+}
+if min(AUTH_WINDOW_SECONDS, *(v for pair in AUTH_LIMITS.values() for v in pair)) < 1:
+    raise ImproperlyConfigured("Authentication limits must be positive.")
+
+# Match the ObjectId primary keys declared by config.apps. Stock migrations
+# serialize relational AutoField types and fail during permission creation.
+MIGRATION_MODULES = {
+    name: f"mongo_migrations.{name}" for name in ("admin", "auth", "contenttypes")
 }

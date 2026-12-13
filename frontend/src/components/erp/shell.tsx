@@ -1,5 +1,12 @@
 "use client";
-import { createContext, useContext, useEffect, useState } from "react";
+import { Dashboard } from "../dashboard";
+import {
+  useCallback,
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import Link from "next/link";
 import {
   Bell,
@@ -7,9 +14,12 @@ import {
   CalendarDays,
   MapPin,
   ArrowUpRight,
-  Layers,
+  ChevronDown,
+  CalendarRange,
+  ArrowLeft,
   SlidersHorizontal,
 } from "lucide-react";
+import { BrandLogo } from "./brand";
 import { useRouter } from "next/navigation";
 import type { AuthUser } from "@/types/auth";
 import { availableBranches } from "@/lib/auth/actions";
@@ -33,15 +43,27 @@ import {
 } from "@/components/feedback";
 import { DateRangePicker, Select } from "@/components/forms";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
-import { Sidebar } from "./sidebar";
+import "./workspace.css";
+import { Sidebar, SectionMark } from "./sidebar";
 import { restore, signOut } from "./auth";
 
 function usePeriodState() {
-  const [today] = useState(() => indianDay());
+  const [liveDay] = useState(() => indianDay());
+  const [demoDay, setDemoDay] = useState(false);
+  const today = demoDay ? "2026-12-13" : liveDay;
   const [year, setYear] = useState(() => financialYear(today));
   const [preset, setPreset] = useState("Last 30 days");
   const [custom, setCustom] = useState(() => period("Today", today));
-  return { today, year, setYear, preset, setPreset, custom, setCustom };
+  return {
+    today,
+    setDemoDay,
+    year,
+    setYear,
+    preset,
+    setPreset,
+    custom,
+    setCustom,
+  };
 }
 const PeriodContext = createContext<ReturnType<typeof usePeriodState> | null>(
   null,
@@ -158,8 +180,24 @@ function WorkspaceContent({
   const title =
     group?.children.find((c) => c.route === route)?.label ?? "Profile";
   const dashboard = route === "/app/dashboard";
+  const adminDashboard = dashboard && user.role_codes.includes("admin");
+  const { setYear, setPreset, setDemoDay } = usePeriod();
+  const onDemo = useCallback(
+    (demo: boolean) => {
+      setDemoDay(demo);
+      setYear(financialYear(demo ? "2026-12-13" : indianDay()));
+      setPreset(demo ? "Last 7 days" : "Last 30 days");
+    },
+    [setDemoDay, setYear, setPreset],
+  );
+  useEffect(() => () => setDemoDay(false), [setDemoDay, route, branch?.id]);
+
   return (
-    <PageContainer id="content" tabIndex={-1}>
+    <PageContainer
+      id="content"
+      className={adminDashboard ? "dashboard-page" : "lg:p-8"}
+      tabIndex={-1}
+    >
       <Breadcrumbs
         items={[
           { label: "Workspace", href: "/app/dashboard" },
@@ -167,68 +205,97 @@ function WorkspaceContent({
           { label: title },
         ]}
       />
-      <PageHeader
-        title={title}
-        description={
-          dashboard ? "Your current workspace and reporting period." : undefined
-        }
-      />
-      {dashboard ? (
-        <>
-          <div className="grid gap-gutter sm:grid-cols-2">
-            <Card>
-              <div className="flex items-center gap-2 text-muted-foreground text-label-lg">
+      <div className="erp-banner">
+        <div className="erp-label">
+          {dashboard
+            ? "Enterprise ERP"
+            : (group?.label ?? "Personal workspace")}
+        </div>
+        <PageHeader title={title} />
+        {dashboard ? (
+          <div className="mt-8 flex flex-wrap gap-x-7 gap-y-4 sm:max-w-[58%]">
+            <div className="min-w-0">
+              <div className="flex gap-2 items-center text-[#d0dcf2] text-label-lg">
                 <MapPin />
                 Branch
               </div>
-              <p className="mt-3 text-headline-sm wrap-anywhere">
+              <p className="mt-1.5 text-title-lg wrap-anywhere">
                 {branch?.name ?? "No branch selected"}
               </p>
-            </Card>
-            <Card>
-              <div className="flex items-center gap-2 text-muted-foreground text-label-lg">
+            </div>
+            <div>
+              <div className="flex gap-2 items-center text-[#d0dcf2] text-label-lg">
                 <CalendarDays />
                 Financial year {year}–{year + 1}
               </div>
-              <p className="mt-3 text-headline-sm">
+              <p className="mt-1.5 text-title-lg">
                 {range.from} – {range.to}
               </p>
-            </Card>
+            </div>
           </div>
-          <Card className="p-6">
-            <div className="flex items-center gap-3">
-              <span className="p-2 bg-accent text-accent-foreground rounded-card">
-                <Layers />
-              </span>
-              <h2 className="text-title-lg">Workspace shortcuts</h2>
-            </div>
-            <div className="mt-4 divide-y">
-              {groups
-                .filter((g) => !["overview", "external"].includes(g.id))
-                .map((g) => (
-                  <Link
-                    key={g.id}
-                    href={g.children[0].route}
-                    prefetch={false}
-                    className="flex min-h-12 items-center justify-between gap-2 hover:bg-hover"
-                  >
-                    <span>{g.label}</span>
-                    <span className="flex items-center gap-1 text-accent-foreground text-label-lg">
-                      {g.children[0].label}
-                      <ArrowUpRight />
+        ) : (
+          <Link
+            href="/app/dashboard"
+            className="inline-flex items-center gap-2 mt-7 text-label-lg hover:underline focus-visible:outline-white"
+          >
+            <ArrowLeft />
+            Back to dashboard
+          </Link>
+        )}
+      </div>
+      {adminDashboard &&
+        (branch ? (
+          <Dashboard
+            key={branch.id}
+            branch={branch.id}
+            userId={user.id}
+            start={range.from}
+            end={range.to}
+            onDemo={onDemo}
+          />
+        ) : (
+          <p>Select an authorized branch to view analytics.</p>
+        ))}
+      {dashboard ? (
+        <section className="pt-2">
+          <div className="flex items-center justify-between gap-2 mb-5">
+            <h2 className="text-headline-md tracking-tight">
+              Workspace shortcuts
+            </h2>
+            <Link
+              href="/app/profile"
+              className="inline-flex items-center gap-1 text-accent-foreground text-label-lg hover:underline"
+            >
+              My profile
+              <ArrowUpRight />
+            </Link>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {groups
+              .filter((g) => !["overview", "external"].includes(g.id))
+              .map((g) => (
+                <Link
+                  key={g.id}
+                  prefetch={false}
+                  href={g.children[0].route}
+                  className="erp-tile flex items-center sm:items-start sm:flex-col gap-4 sm:gap-6 relative p-5 lg:p-6"
+                >
+                  <span className="tile-mark p-3 rounded-xl">
+                    <SectionMark group={g} />
+                  </span>
+                  <span className="pr-4">
+                    <span className="block text-title-lg tracking-tight">
+                      {g.label}
                     </span>
-                  </Link>
-                ))}
-              <Link
-                href="/app/profile"
-                className="flex min-h-12 items-center justify-between text-accent-foreground"
-              >
-                My profile
-                <ArrowUpRight />
-              </Link>
-            </div>
-          </Card>
-        </>
+                    <span className="block mt-1 text-muted-foreground text-label-lg">
+                      {g.children[0].label}
+                    </span>
+                  </span>
+                  <ArrowUpRight className="tile-arrow absolute right-4 sm:top-6 text-muted-foreground" />
+                </Link>
+              ))}
+          </div>
+        </section>
       ) : route === "/app/profile" ? (
         <Card className="wrap-anywhere">
           <DescriptionList
@@ -243,16 +310,33 @@ function WorkspaceContent({
           />
         </Card>
       ) : (
-        <Card>
-          <EmptyState
-            message={title + " is planned for a future milestone."}
-            action={
-              <Link href="/app/dashboard" className="text-accent-foreground">
-                Back to dashboard
-              </Link>
-            }
-          />
-        </Card>
+        <section>
+          <p className="text-muted-foreground mb-6">
+            {title} is planned for a future milestone.
+          </p>
+          {group && group.children.length > 1 && (
+            <>
+              <h2 className="text-headline-md mb-4">More in {group.label}</h2>
+              <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                {group.children
+                  .filter(
+                    (c) => c.route !== route && c.availability !== "disabled",
+                  )
+                  .map((c) => (
+                    <Link
+                      href={c.route}
+                      prefetch={false}
+                      key={c.id}
+                      className="erp-tile flex items-center justify-between p-6 gap-3 text-title-lg"
+                    >
+                      {c.label}
+                      <ArrowUpRight className="tile-arrow text-muted-foreground" />
+                    </Link>
+                  ))}
+              </div>
+            </>
+          )}
+        </section>
       )}
     </PageContainer>
   );
@@ -273,7 +357,11 @@ export function Shell({
     usePeriod();
   const current = financialYear(today);
 
-  const range = preset === "Custom range" ? custom : period(preset, today);
+  const selection = preset === "Custom range" ? custom : period(preset, today);
+  const range = {
+    from: selection.from,
+    to: selection.to > today ? today : selection.to,
+  };
   const { branch, control } = useBranches(user);
   const name = user.full_name || user.email;
   const roles = user.role_codes.join(", ").replaceAll("_", " ");
@@ -290,7 +378,8 @@ export function Shell({
     function sync(e: StorageEvent) {
       if (e.key === "pw-session") {
         for (const key of Object.keys(sessionStorage))
-          if (key.startsWith("pw-branch-")) sessionStorage.removeItem(key);
+          if (key.startsWith("pw-branch-") || key.startsWith("pw-dashboard-"))
+            sessionStorage.removeItem(key);
         location.reload();
       }
     }
@@ -300,31 +389,63 @@ export function Shell({
       window.removeEventListener("storage", sync);
     };
   }, []);
-  const filters = (
-    <>
-      <Select
-        aria-label="Financial year"
-        className="max-w-44"
-        value={year}
-        onChange={(e) => setYear(Number(e.target.value))}
-        options={Array.from({ length: 6 }, (_, i) => ({
-          value: String(current - i),
-          label: "FY " + (current - i) + "–" + (current - i + 1),
-        }))}
-      />
-      {control}
-      <Select
-        aria-label="Date range"
-        className="max-w-52"
-        options={presets.map((value) => ({ label: value, value }))}
-        value={preset}
-        onChange={(e) => setPreset(e.target.value)}
-      />
-    </>
-  );
+  const filters = [
+    {
+      id: "year",
+      Icon: CalendarDays,
+      child: (
+        <Select
+          aria-label="Financial year"
+          className="max-w-44"
+          value={year}
+          onChange={(e) => {
+            const fy = Number(e.target.value);
+            setYear(fy);
+            setPreset("Custom range");
+            setCustom({
+              from: fy + "-04-01",
+              to: fy === current ? today : fy + 1 + "-03-31",
+            });
+          }}
+          options={Array.from({ length: 6 }, (_, i) => ({
+            value: String(current - i),
+            label: "FY " + (current - i) + "–" + (current - i + 1),
+          }))}
+        />
+      ),
+    },
+    { id: "branch", Icon: MapPin, child: control },
+    {
+      id: "dates",
+      Icon: CalendarRange,
+      child: (
+        <Select
+          aria-label="Date range"
+          className="max-w-52"
+          options={presets.map((value) => ({ label: value, value }))}
+          value={preset}
+          onChange={(e) => {
+            const next = e.target.value;
+            setPreset(next);
+            if (next === "Custom range") {
+              setCustom(range);
+            } else {
+              setYear(
+                financialYear(
+                  next === "Current financial year"
+                    ? today
+                    : period(next, today).to,
+                ),
+              );
+            }
+          }}
+        />
+      ),
+    },
+  ];
   return (
     <Context.Provider value={{ user, branch, year, range }}>
-      <div className="flex min-h-dvh">
+      <div className="erp flex min-h-dvh">
         <a
           href="#content"
           className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-card"
@@ -348,10 +469,10 @@ export function Shell({
           />
         </aside>
         <div className="flex-1 min-w-0">
-          <header className="sticky top-0 bg-card z-20 flex items-center gap-1 lg:gap-3 px-2 lg:px-6 min-h-header border-b">
+          <header className="erp-bar sticky top-0 z-20 flex items-center gap-1 lg:gap-3 px-2 lg:px-6 min-h-[68px] md:min-h-[76px] border-b">
             <div className="md:hidden">
               <Drawer
-                title="PrintingWorld"
+                title={<BrandLogo />}
                 open={drawer}
                 onOpenChange={setDrawer}
                 trigger={
@@ -367,7 +488,17 @@ export function Shell({
                 />
               </Drawer>
             </div>
-            <div className="hidden xl:flex gap-3 flex-1 min-w-0">{filters}</div>
+            <div className="hidden xl:flex gap-3 flex-1 min-w-0">
+              {filters.map(({ id, Icon, child }) => {
+                return (
+                  <div key={id} className="erp-filter">
+                    <Icon />
+                    {child}
+                    <ChevronDown />
+                  </div>
+                );
+              })}
+            </div>
             <div className="xl:hidden">
               <Popover
                 title="Workspace filters"
@@ -377,7 +508,11 @@ export function Shell({
                   </IconButton>
                 }
               >
-                <div className="grid gap-3">{filters}</div>
+                <div className="grid gap-3">
+                  {filters.map(({ id, child }) => (
+                    <div key={id}>{child}</div>
+                  ))}
+                </div>
               </Popover>
             </div>
             <div className="ml-auto flex items-center gap-1 lg:gap-2">
@@ -393,6 +528,7 @@ export function Shell({
               </Popover>
               <ThemeSwitcher />
               <DropdownMenu
+                modal={false}
                 trigger={
                   <Button
                     variant="ghost"
@@ -448,9 +584,15 @@ export function Shell({
                 }}
                 end={{
                   value: custom.to,
+                  max: today,
                   onChange: (e) => {
-                    if (e.target.value >= custom.from)
+                    if (
+                      e.target.value >= custom.from &&
+                      e.target.value <= today
+                    ) {
+                      setYear(financialYear(e.target.value));
                       setCustom({ ...custom, to: e.target.value });
+                    }
                   },
                 }}
               />

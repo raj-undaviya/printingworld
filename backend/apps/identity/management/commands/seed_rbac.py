@@ -40,8 +40,19 @@ class Command(BaseCommand):
                 return
 
             if User.objects.filter(email=email).exists():
-                self.stdout.write(self.style.NOTICE(f"Admin user {email} already exists."))
+                self.stdout.write(self.style.NOTICE("Account already exists. No account changes made."))
                 return
+
+            from django.contrib.auth.password_validation import validate_password
+            from django.core.exceptions import ValidationError
+            from django.core.management.base import CommandError
+            from django.core.validators import validate_email
+
+            try:
+                validate_email(email)
+                validate_password(password)
+            except ValidationError:
+                raise CommandError("Invalid bootstrap email or weak password.") from None
 
             user = create_user_account(
                 email=email,
@@ -53,4 +64,4 @@ class Command(BaseCommand):
             )
             user.is_superuser = True
             user.save(update_fields=["is_superuser", "updated_at"])
-            self.stdout.write(self.style.SUCCESS(f"Created bootstrap admin: {user.email}"))
+            self.stdout.write(self.style.SUCCESS("Created bootstrap administrator."))

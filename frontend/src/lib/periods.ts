@@ -1,5 +1,7 @@
 export const presets = [
   "Today",
+  "Yesterday",
+  "Last month",
   "Last 7 days",
   "Last 30 days",
   "Current month",
@@ -24,6 +26,11 @@ export function period(preset: string, day: string) {
   if (preset === "Current month")
     return { from: day.slice(0, 8) + "01", to: day };
   const start = new Date(day + "T00:00:00Z");
+  if (preset === "Yesterday" || preset === "Last month") {
+    start.setUTCDate(preset === "Yesterday" ? start.getUTCDate() - 1 : 0);
+    const to = start.toISOString().slice(0, 10);
+    return { from: preset === "Yesterday" ? to : to.slice(0, 8) + "01", to };
+  }
   start.setUTCDate(
     start.getUTCDate() -
       (preset === "Last 30 days" ? 29 : preset === "Last 7 days" ? 6 : 0),

@@ -14,9 +14,7 @@ def get_client_ip(request: Any) -> str:
     """Extract client IP safely from request headers."""
     if request is None:
         return ""
-    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    if x_forwarded_for:
-        return x_forwarded_for.split(",")[0].strip()
+    # Only trust the immediate peer. Apply end-client limits at the edge.
     return str(request.META.get("REMOTE_ADDR", "") or "")
 
 
@@ -53,5 +51,5 @@ def record_audit_log(
             metadata=metadata or {},
         )
     except Exception:
-        logger.exception("Failed to write audit log for action=%s", action)
+        logger.error("Failed to write audit log for action=%s", action)
         return None

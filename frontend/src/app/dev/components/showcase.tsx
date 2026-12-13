@@ -1,4 +1,5 @@
 "use client";
+import { BrandLogo } from "@/components/erp/brand";
 import { useState } from "react";
 import {
   Layers,
@@ -142,12 +143,7 @@ export default function Showcase() {
   return (
     <PageContainer className="max-w-6xl">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
-        <div className="flex items-center gap-2 text-title-lg">
-          <span className="rounded-control p-2 bg-primary text-primary-foreground">
-            <Layers />
-          </span>
-          PrintingWorld
-        </div>
+        <BrandLogo />
         <ThemeSwitcher />
       </div>
       <PageHeader
@@ -415,6 +411,14 @@ export default function Showcase() {
           <ProgressBar label="Completion" value={58} />
         </ChartContainer>
       </ContentCard>
+      <div className="grid sm:grid-cols-2">
+        <div className="bg-white p-6">
+          <BrandLogo background="light" />
+        </div>
+        <div className="bg-[#162237] p-6">
+          <BrandLogo background="dark" />
+        </div>
+      </div>
     </PageContainer>
   );
 }

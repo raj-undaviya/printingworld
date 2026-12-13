@@ -22,6 +22,8 @@ class HasPermission(BasePermission):
         if not user or not user.is_authenticated or not user.is_active:
             return False
 
+        if user.user_type != "staff":
+            return False
         if getattr(user, "is_superuser", False):
             return True
 

@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 const sessions = new Map();
@@ -109,7 +110,28 @@ createServer(async (req, res) => {
   )
     return send(401);
   if (session.role === "forbidden") return send(403);
+  if (path === "dashboard/") {
+    if (session.role !== "admin") return send(403);
+    const q = Object.fromEntries(
+      new URL(req.url, "http://localhost").searchParams,
+    );
+    if (q.branch === "south") return send(503);
+    if (q.mode === "demo")
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    const response = execFileSync(
+      "python3",
+      ["-B", "tests/dashboard_fixture.py"],
+      { input: JSON.stringify(q), encoding: "utf8" },
+    );
+    return send(200, JSON.parse(response));
+  }
   if (path === "auth/me/") return send(200, session.user);
+  if (path === "branches/" && session.user.email === "admin@dashboard.invalid")
+    return send(200, {
+      count: 1,
+      results: [{ ...branches[0], name: "PrintingWorld HQ" }],
+      next: null,
+    });
   if (path === "branches/")
     return session.role === "failure"
       ? send(503)

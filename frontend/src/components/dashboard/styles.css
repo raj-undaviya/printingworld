@@ -1,0 +1,187 @@
+.erp .dashboard-page {
+  padding: 20px 24px;
+}
+.dashboard-page > * + * {
+  margin-top: 16px;
+}
+.dashboard-page .erp-banner {
+  padding: 14px 24px;
+}
+.dashboard-page .erp-label {
+  margin-bottom: 4px;
+}
+.dashboard-page .erp-banner h1 {
+  font-size: 32px;
+}
+.dashboard-page .erp-banner .mt-8 {
+  margin-top: 7px;
+}
+.dashboard-page .erp-banner p {
+  margin-top: 1px;
+  font-size: 14px;
+}
+.pw-dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.pw-dashboard .panel {
+  padding: 16px;
+  border-color: var(--line);
+  box-shadow: var(--elevation);
+  border-radius: 14px;
+}
+.pw-dashboard h2 {
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 600;
+}
+.pw-dashboard h3,
+.pw-dashboard dd {
+  font-size: 14px;
+  font-weight: 600;
+}
+.pw-dashboard dt,
+.pw-dashboard p,
+.pw-dashboard summary {
+  font-size: 13px;
+  color: var(--muted-foreground);
+  line-height: 1.6;
+}
+.pw-dashboard summary {
+  cursor: pointer;
+  color: var(--accent-foreground);
+  font-weight: 500;
+}
+.pw-dashboard dd {
+  font-variant-numeric: tabular-nums;
+}
+.dash-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.dash-controls select {
+  width: auto;
+  min-height: 42px;
+}
+.demo-flag {
+  margin-left: auto;
+  justify-self: start;
+  background: #0b1934;
+  color: #f1cea0;
+  box-shadow: var(--elevation);
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid #f1cea0;
+  border-radius: 8px;
+}
+.pw-dashboard .facts {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  margin: 14px 0;
+}
+.pw-dashboard table {
+  width: 100%;
+  text-align: left;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.pw-dashboard td,
+.pw-dashboard th {
+  padding: 9px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.pw-dashboard th {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  font-weight: 600;
+}
+@media (max-width: 900px) {
+  .erp .dashboard-page {
+    padding: 16px;
+  }
+  .dashboard-page .erp-banner {
+    padding: 16px;
+  }
+  .dashboard-page .erp-banner h1 {
+    font-size: 27px;
+  }
+  .dashboard-page .erp-banner .mt-8 {
+    gap: 6px 12px;
+  }
+  .dashboard-page .erp-banner p {
+    font-size: 12px;
+    line-height: 17px;
+  }
+  .pw-dashboard td,
+  .pw-dashboard th {
+    font-size: 12px;
+    padding-inline: 3px;
+  }
+}
+@media (max-width: 639px) {
+  .pw-dashboard {
+    gap: 12px;
+  }
+  .pw-dashboard .panel {
+    padding: 12px;
+  }
+  .dash-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .dash-controls select {
+    width: 100%;
+    min-width: 0;
+    font-size: 12px;
+  }
+  .dash-controls [role="group"],
+  .dash-controls label {
+    grid-column: 1/-1;
+    justify-self: start;
+  }
+  .demo-flag {
+    margin-left: 0;
+    grid-column: 1/-1;
+  }
+  .dashboard-page .erp-banner .mt-8 {
+    flex-direction: column;
+    max-width: 76%;
+  }
+  .dashboard-page .erp-banner .mt-8 svg {
+    display: none;
+  }
+  .pw-dashboard .lots thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .pw-dashboard .lots,
+  .pw-dashboard .lots tbody {
+    display: block;
+  }
+  .pw-dashboard .lots tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-top: 1px solid var(--line);
+    padding-block: 8px;
+  }
+  .pw-dashboard .lots td {
+    border: none;
+    padding: 3px;
+  }
+  .pw-dashboard .lots td:before {
+    content: attr(data-label) " ";
+    color: var(--muted-foreground);
+  }
+  .pw-dashboard .lots td:first-child {
+    font-weight: 600;
+  }
+}

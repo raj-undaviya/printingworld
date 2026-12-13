@@ -206,7 +206,7 @@ class MongoTokenRefreshSerializer(TokenRefreshSerializer):
                 else None
             )
             if expires_at:
-                RevokedToken.objects.get_or_create(
+                _, created = RevokedToken.objects.get_or_create(
                     jti=jti,
                     defaults={
                         "user_id": str(refresh.get("user_id", "")),
@@ -214,6 +214,8 @@ class MongoTokenRefreshSerializer(TokenRefreshSerializer):
                         "expires_at": expires_at,
                     },
                 )
+                if not created:
+                    raise InvalidToken("Refresh token has been revoked.")
         return data
 
 

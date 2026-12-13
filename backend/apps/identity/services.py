@@ -11,6 +11,7 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from django.core.exceptions import ValidationError
 from django.utils import timezone
+from django_mongodb_backend.transaction import atomic
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -31,7 +32,7 @@ def seed_default_rbac() -> dict[str, int]:
     """Idempotently seed canonical granular permissions and the 6 initial RBAC roles."""
     perms_created = 0
     for item in PERMISSION_DEFINITIONS:
-        _, created = Permission.objects.update_or_create(
+        _, created = Permission.objects.get_or_create(
             code=item["code"],
             defaults={
                 "name": item["name"],
@@ -45,7 +46,7 @@ def seed_default_rbac() -> dict[str, int]:
 
     roles_created = 0
     for role_def in DEFAULT_ROLES:
-        _, created = Role.objects.update_or_create(
+        _, created = Role.objects.get_or_create(
             code=role_def["code"],
             defaults={
                 "name": role_def["name"],
@@ -270,6 +271,8 @@ def revoke_refresh_token(raw_refresh_token: str, *, actor: User | None = None, i
 
     jti = str(token.get("jti", ""))
     user_id = str(token.get("user_id", ""))
+    if not actor or str(actor.pk) != user_id or not jti:
+        raise ValidationError({"refresh": "Invalid or expired refresh token."})
     exp_ts = token.get("exp")
     expires_at = (
         datetime.fromtimestamp(exp_ts, tz=dt_timezone.utc)
@@ -292,7 +295,7 @@ def revoke_refresh_token(raw_refresh_token: str, *, actor: User | None = None, i
             resource_id=user_id,
             actor=actor,
             ip_address=ip_address,
-            metadata={"jti": jti},
+
         )
 
 
@@ -329,6 +332,7 @@ def create_password_reset_request(email: str, *, ip_address: str = "") -> str | 
     return raw_token
 
 
+@atomic
 def confirm_password_reset(*, raw_token: str, new_password: str, ip_address: str = "") -> User:
     """Validate a reset token, update the user's password, and mark token used."""
     token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()

@@ -30,6 +30,7 @@ from apps.organizations.services import (
 from common.audit import get_client_ip
 from common.pagination import StandardResultsSetPagination
 from common.permissions import HasPermission
+from common.scope import organization_scope, require_delegation, require_organization
 
 
 def _get_doc_by_id(model, raw_id: str):
@@ -59,6 +60,9 @@ class OrganizationListCreateView(APIView):
     )
     def get(self, request):
         queryset = Organization.objects.all()
+        scope = organization_scope(request.user)
+        if scope:
+            queryset = queryset.filter(pk=ObjectId(scope))
         return Response(OrganizationSerializer(queryset, many=True).data, status=status.HTTP_200_OK)
 
     @extend_schema(
@@ -70,6 +74,8 @@ class OrganizationListCreateView(APIView):
     def post(self, request):
         serializer = OrganizationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        if organization_scope(request.user):
+            raise PermissionDenied()
         org = create_organization(
             validated_data=serializer.validated_data,
             actor=request.user,
@@ -93,6 +99,7 @@ class OrganizationDetailView(APIView):
         responses={200: OrganizationSerializer},
     )
     def get(self, request, organization_id: str):
+        require_organization(request.user, organization_id)
         org = _get_doc_by_id(Organization, organization_id)
         return Response(OrganizationSerializer(org).data, status=status.HTTP_200_OK)
 
@@ -103,6 +110,7 @@ class OrganizationDetailView(APIView):
         responses={200: OrganizationSerializer},
     )
     def patch(self, request, organization_id: str):
+        require_organization(request.user, organization_id)
         org = _get_doc_by_id(Organization, organization_id)
         serializer = OrganizationSerializer(org, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
@@ -131,6 +139,9 @@ class BranchListCreateView(APIView):
     )
     def get(self, request):
         queryset = Branch.objects.all()
+        scope = organization_scope(request.user)
+        if scope:
+            queryset = queryset.filter(organization_id=ObjectId(scope))
         branch_status = request.query_params.get("status")
         if branch_status:
             queryset = queryset.filter(status=branch_status)
@@ -164,6 +175,7 @@ class BranchListCreateView(APIView):
     def post(self, request):
         serializer = BranchSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        require_organization(request.user, serializer.validated_data["organization_id"])
         branch = create_branch(
             validated_data=serializer.validated_data,
             actor=request.user,
@@ -184,6 +196,7 @@ class BranchDetailView(APIView):
     @extend_schema(tags=["Branches"], summary="Get branch details", responses={200: BranchSerializer})
     def get(self, request, branch_id: str):
         branch = _get_doc_by_id(Branch, branch_id)
+        require_organization(request.user, branch.organization_id)
         if not request.user.has_branch_access(str(branch.id)):
             raise PermissionDenied("You do not have access to this branch.")
         return Response(BranchSerializer(branch).data, status=status.HTTP_200_OK)
@@ -196,8 +209,11 @@ class BranchDetailView(APIView):
     )
     def patch(self, request, branch_id: str):
         branch = _get_doc_by_id(Branch, branch_id)
+        require_organization(request.user, branch.organization_id)
         serializer = BranchSerializer(branch, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
+        if serializer.validated_data.get("organization_id", branch.organization_id) != branch.organization_id:
+            raise PermissionDenied()
         updated = update_branch(
             branch,
             validated_data=serializer.validated_data,
@@ -223,10 +239,11 @@ class BranchMembersView(APIView):
     )
     def get(self, request, branch_id: str):
         branch = _get_doc_by_id(Branch, branch_id)
+        require_organization(request.user, branch.organization_id)
         if not request.user.has_branch_access(str(branch.id)):
             raise PermissionDenied("You do not have access to this branch.")
 
-        users = User.objects.filter(branch_access__branch_id=str(branch.id))
+        users = User.objects.filter(organization_id=str(branch.organization_id), branch_access__branch_id=str(branch.id))
         return Response(UserSummarySerializer(users, many=True).data, status=status.HTTP_200_OK)
 
     @extend_schema(
@@ -237,10 +254,16 @@ class BranchMembersView(APIView):
     )
     def post(self, request, branch_id: str):
         branch = _get_doc_by_id(Branch, branch_id)
+        require_organization(request.user, branch.organization_id)
         serializer = BranchMemberAssignSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         target_user = _get_doc_by_id(User, serializer.validated_data["user_id"])
 
+        if target_user.organization_id != str(branch.organization_id):
+            raise PermissionDenied()
+        require_delegation(request.user, {}, target_user)
+        if target_user.user_type != "staff" or not request.user.has_perm_code("users.update"):
+            raise PermissionDenied()
         updated_user = assign_user_to_branch(
             branch=branch,
             user=target_user,

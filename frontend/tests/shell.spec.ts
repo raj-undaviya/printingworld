@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { financialYear, period } from "../src/lib/periods";
+import { financialYear, indianDay, period } from "../src/lib/periods";
 async function login(page: Page, role = "admin") {
   await page.goto("/login");
   await page.getByLabel("Email").fill(role + "@example.invalid");
@@ -18,6 +18,10 @@ test("FY and inclusive dates", () => {
 test("anonymous, invalid and unavailable", async ({ page }) => {
   await page.goto("/app");
   await expect(page).toHaveURL(/login/);
+  if (process.env.PW_CAPTURE) {
+    await page.getByLabel("Email").waitFor();
+    await page.screenshot({ path: "../docs/design-previews/erp-login.png" });
+  }
   await login(page, "invalid");
   await expect(page.locator("form").getByRole("alert")).toContainText(
     "password",
@@ -117,6 +121,8 @@ for (const width of [1440, 1280, 768, 390]) {
     await page.getByRole("button", { name: /User menu/ }).click();
     await expect(page.getByRole("menuitem", { name: "Profile" })).toBeVisible();
     await page.keyboard.press("Escape");
+    const sectionIcon = (name: string) =>
+      page.getByRole("button", { name, exact: true }).locator("svg").first();
     for (const theme of ["light", "dark"]) {
       await page.getByLabel(theme + " theme").click();
       await expect(page.locator("html")).toHaveClass(theme);
@@ -128,6 +134,12 @@ for (const width of [1440, 1280, 768, 390]) {
         await page.screenshot({
           path: "../docs/design-previews/erp-" + width + "-" + theme + ".png",
         });
+      if (width === 390) await page.getByLabel("Open navigation").click();
+      const accent =
+        theme === "light" ? "rgb(0, 67, 168)" : "rgb(141, 180, 255)";
+      await expect(sectionIcon("Overview")).toHaveCSS("fill", accent);
+      await expect(sectionIcon("Product Management")).toHaveCSS("fill", "none");
+      if (width === 390) await page.keyboard.press("Escape");
       const result = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
         .analyze();
@@ -155,6 +167,28 @@ for (const width of [1440, 1280, 768, 390]) {
       page.getByRole("heading", { name: "Customers" }),
     ).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    if (width === 390) await page.getByLabel("Open navigation").click();
+    await expect(sectionIcon("Sales and CRM")).toHaveCSS(
+      "fill",
+      "rgb(141, 180, 255)",
+    );
+    await expect(sectionIcon("Overview")).toHaveCSS("fill", "none");
+    if (width === 1440) {
+      await page.goto("/app/catalogue");
+      await page.getByLabel("light theme").click();
+      await expect(sectionIcon("Product Management")).toHaveCSS(
+        "fill",
+        "rgb(0, 67, 168)",
+      );
+      if (process.env.PW_CAPTURE)
+        await page.screenshot({
+          path: "../docs/design-previews/erp-catalogue.png",
+        });
+      if (process.env.PW_CAPTURE)
+        await page.locator("aside").screenshot({
+          path: "../docs/design-previews/catalogue-sidebar.png",
+        });
+    }
   });
 }
 for (const [role, allowed, hidden] of [
@@ -213,4 +247,50 @@ test("compact preference, filters and profile logout", async ({ page }) => {
   ).toBeNull();
   await page.goto("/app/dashboard");
   await expect(page).toHaveURL(/login/);
+});
+
+for (const width of [1440, 1280, 768, 390]) {
+  for (const theme of ["light", "dark"]) {
+    test(`profile keyboard and accessibility ${width} ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 850 });
+      await login(page);
+      await expect(page).toHaveURL(/dashboard/);
+      await page.getByLabel(theme + " theme").click();
+      await expect(page.locator("html")).toHaveClass(theme);
+      const trigger = page.getByRole("button", { name: /User menu/ });
+      const menu = page.getByRole("menu");
+      await trigger.focus();
+      await page.keyboard.press("Enter");
+      await expect(trigger).toHaveAttribute("aria-expanded", "true");
+      const items = menu.getByRole("menuitem");
+      await expect(items.first()).toBeFocused();
+      await page.keyboard.press("ArrowDown");
+      await expect(items.nth(1)).toBeFocused();
+      const result = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+        .analyze();
+      expect(result.violations.map((v) => v.id)).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(trigger).toBeFocused();
+      for (const key of ["Tab", "Shift+Tab"]) {
+        await trigger.press("Enter");
+        await expect(items.first()).toBeFocused();
+        await page.keyboard.press(key);
+        await expect(menu).toBeHidden();
+        await expect(trigger).not.toBeFocused();
+        expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+      }
+    });
+  }
+}
+
+test("PrintingWorld fiscal dates follow Kolkata midnight independently of the revenue target", () => {
+  const fy = (date: string) => period("Current financial year", indianDay(new Date(date)));
+  const expected = { from: "2026-04-01", to: "2027-03-31" };
+  expect(fy("2026-12-13T00:00:00Z")).toEqual(expected);
+  expect(fy("2027-03-31T18:29:59Z")).toEqual(expected);
+  expect(fy("2027-03-31T18:30:00Z")).toEqual({
+    from: "2027-04-01",
+    to: "2028-03-31",
+  });
 });

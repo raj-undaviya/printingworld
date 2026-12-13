@@ -8,7 +8,8 @@ import { Card, PageHeader } from "@/components/layout";
 import { Alert, LoadingState, ErrorState } from "@/components/feedback";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { signIn, recover, reset, renew, logout } from "@/lib/auth/actions";
-import { Brand } from "./brand";
+import "./workspace.css";
+import { BrandLogo } from "./brand";
 
 const offline = "Unable to reach the service. Please try again.";
 export function Entry({
@@ -19,14 +20,18 @@ export function Entry({
   children: React.ReactNode;
 }) {
   return (
-    <main className="min-h-dvh grid place-items-center px-4 py-20">
+    <main className="erp min-h-dvh grid place-items-center px-4 py-20">
       <div className="absolute right-4 top-4">
         <ThemeSwitcher />
       </div>
-      <Card className="w-full max-w-md space-y-6 p-6 sm:p-8">
-        <Brand />
-        <PageHeader title={title} />
-        {children}
+      <Card className="erp-entry w-full max-w-md md:max-w-[900px] grid md:grid-cols-2 overflow-hidden">
+        <div className="erp-banner hidden md:block" aria-hidden="true" />
+        <div className="space-y-7 p-7 sm:p-10 lg:p-12">
+          <BrandLogo className="w-48 sm:hidden" />
+          <BrandLogo variant="tagline" className="hidden w-72 sm:block" />
+          <PageHeader title={title} />
+          {children}
+        </div>
       </Card>
     </main>
   );
@@ -209,7 +214,8 @@ export function SessionProblem({ state }: { state: "renew" | "unavailable" }) {
 }
 function sessionChanged() {
   for (const key of Object.keys(sessionStorage)) {
-    if (key.startsWith("pw-branch-")) sessionStorage.removeItem(key);
+    if (key.startsWith("pw-branch-") || key.startsWith("pw-dashboard-"))
+      sessionStorage.removeItem(key);
   }
   localStorage.setItem("pw-session", String(Date.now()));
 }

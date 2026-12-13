@@ -7,6 +7,7 @@ from bson.errors import InvalidId
 from django.http import Http404
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -37,6 +38,13 @@ from apps.identity.services import (
 from common.audit import get_client_ip, record_audit_log
 from common.pagination import StandardResultsSetPagination
 from common.permissions import HasPermission
+from common.scope import (
+    organization_scope,
+    require_delegation,
+    require_organization,
+    validate_memberships,
+)
+from common.throttling import AuthThrottle
 
 
 def _get_object_by_id(model, raw_id: str):
@@ -54,6 +62,8 @@ class LoginView(TokenObtainPairView):
     """Authenticate user with email & password and issue JWT access/refresh tokens."""
 
     permission_classes = [AllowAny]
+    throttle_classes = [AuthThrottle]
+    auth_scope = "LOGIN"
     authentication_classes = []
     serializer_class = CustomTokenObtainPairSerializer
 
@@ -76,6 +86,8 @@ class RefreshTokenView(TokenRefreshView):
     """Refresh JWT access token and rotate refresh token."""
 
     permission_classes = [AllowAny]
+    throttle_classes = [AuthThrottle]
+    auth_scope = "REFRESH"
     authentication_classes = []
     serializer_class = MongoTokenRefreshSerializer
 
@@ -124,6 +136,8 @@ class PasswordResetRequestView(APIView):
     """Initiate a password reset flow (foundation)."""
 
     permission_classes = [AllowAny]
+    throttle_classes = [AuthThrottle]
+    auth_scope = "RECOVERY"
     authentication_classes = []
 
     @extend_schema(
@@ -151,6 +165,8 @@ class PasswordResetConfirmView(APIView):
     """Confirm a password reset using a valid reset token."""
 
     permission_classes = [AllowAny]
+    throttle_classes = [AuthThrottle]
+    auth_scope = "RESET"
     authentication_classes = []
 
     @extend_schema(
@@ -186,6 +202,9 @@ class UserListCreateView(APIView):
     )
     def get(self, request):
         queryset = User.objects.all()
+        scope = organization_scope(request.user)
+        if scope:
+            queryset = queryset.filter(organization_id=scope)
         user_type = request.query_params.get("user_type")
         if user_type:
             queryset = queryset.filter(user_type=user_type)
@@ -207,6 +226,8 @@ class UserListCreateView(APIView):
     def post(self, request):
         serializer = UserCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        require_delegation(request.user, serializer.validated_data)
+        validate_memberships(request.user, serializer.validated_data)
         user = create_user_account(
             **serializer.validated_data,
             actor=request.user,
@@ -228,6 +249,7 @@ class UserDetailView(APIView):
     @extend_schema(tags=["Users"], summary="Get user details", responses={200: UserSummarySerializer})
     def get(self, request, user_id: str):
         user = _get_object_by_id(User, user_id)
+        require_organization(request.user, user.organization_id)
         return Response(UserSummarySerializer(user).data, status=status.HTTP_200_OK)
 
     @extend_schema(
@@ -238,8 +260,11 @@ class UserDetailView(APIView):
     )
     def patch(self, request, user_id: str):
         user = _get_object_by_id(User, user_id)
+        require_organization(request.user, user.organization_id)
         serializer = UserUpdateSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
+        require_delegation(request.user, serializer.validated_data, user)
+        validate_memberships(request.user, serializer.validated_data, user)
         updated = update_user_account(
             user,
             validated_data=serializer.validated_data,
@@ -263,6 +288,7 @@ class UserStatusView(APIView):
     )
     def patch(self, request, user_id: str):
         user = _get_object_by_id(User, user_id)
+        require_organization(request.user, user.organization_id)
         serializer = UserStatusSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         if str(user.id) == str(request.user.id) and not serializer.validated_data["is_active"]:
@@ -270,6 +296,7 @@ class UserStatusView(APIView):
                 {"detail": "You cannot deactivate your own active session account."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        require_delegation(request.user, {}, user)
         updated = set_user_active_status(
             user,
             is_active=serializer.validated_data["is_active"],
@@ -300,6 +327,8 @@ class RoleListCreateView(APIView):
         responses={201: RoleSerializer},
     )
     def post(self, request):
+        if organization_scope(request.user):
+            raise PermissionDenied("Role definitions are global.")
         serializer = RoleSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         role = serializer.save(is_system=False)
@@ -336,6 +365,10 @@ class RoleDetailView(APIView):
     )
     def patch(self, request, role_id: str):
         role = _get_object_by_id(Role, role_id)
+        if organization_scope(request.user):
+            raise PermissionDenied("Role definitions are global.")
+        if role.is_system or role.code in request.user.role_codes or request.data.get("code", role.code) != role.code:
+            raise PermissionDenied()
         serializer = RoleSerializer(role, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         updated = serializer.save()

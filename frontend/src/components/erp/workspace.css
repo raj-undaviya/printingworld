@@ -1,0 +1,239 @@
+.erp {
+  --line: color-mix(in srgb, var(--border) 53%, var(--card));
+  --foil: #f1cea0;
+  --ink: #0b1934;
+  --elevation: 0 5px 16px #07193707, 0 1px 3px #07193705;
+  --sidebar-foreground: color-mix(
+    in srgb,
+    var(--foreground) 54%,
+    var(--muted-foreground)
+  );
+  background:
+    radial-gradient(
+      ellipse at 100% 0%,
+      color-mix(in srgb, var(--accent) 38%, transparent),
+      transparent 65%
+    ),
+    var(--background);
+}
+.erp aside {
+  border-color: var(--line);
+  box-shadow: 6px 0 26px #07193704;
+}
+.erp aside nav {
+  padding-top: 12px;
+}
+.erp aside nav button,
+.erp aside nav a {
+  border-radius: 10px;
+}
+.erp aside nav button[aria-expanded="true"] {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.erp aside nav a[aria-current] {
+  background: color-mix(in srgb, var(--selected) 64%, var(--card));
+}
+.erp aside nav a:not([aria-current]) span {
+  opacity: 0.32;
+}
+.erp-bar {
+  background: color-mix(in srgb, var(--card) 93%, transparent);
+  backdrop-filter: blur(18px);
+  border-color: var(--line);
+}
+.erp-bar [role="group"] {
+  border-color: var(--line);
+  border-radius: 12px;
+}
+.erp-bar [role="group"] button {
+  border-radius: 8px;
+}
+.erp-filter {
+  display: flex;
+  position: relative;
+  align-items: center;
+  min-width: 0;
+}
+.erp-filter:has(select) {
+  flex: 1;
+  max-width: 192px;
+}
+.erp-filter select {
+  max-width: none;
+  appearance: none;
+  padding-inline: 36px 27px;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 10px;
+  min-height: 39px;
+  background: var(--background);
+  border-color: color-mix(in srgb, var(--input) 65%, var(--card));
+  text-overflow: ellipsis;
+}
+.erp-filter svg {
+  position: absolute;
+  left: 12px;
+  width: 16px !important;
+  pointer-events: none;
+  color: var(--muted-foreground);
+}
+.erp-filter svg:last-child {
+  left: auto;
+  right: 9px;
+  width: 14px !important;
+}
+.erp-filter:not(:has(select)) svg {
+  display: none;
+}
+.erp-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 22px;
+  color: white;
+  background:
+    radial-gradient(ellipse at 78% 80%, #334b77, transparent 52%),
+    linear-gradient(117deg, var(--ink), #132b55 68%, #0d1b37);
+  box-shadow:
+    0 12px 30px #07193714,
+    inset 0 1px #ffffff19;
+  padding: clamp(24px, 3vw, 48px);
+}
+.erp-banner::after,
+.erp-banner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.erp-banner::before {
+  background: repeating-radial-gradient(
+    ellipse at 75% 90%,
+    transparent 0 21px,
+    #aecaff26 22px,
+    transparent 23px 32px
+  );
+  mask-image: linear-gradient(90deg, transparent 20%, black);
+}
+.erp-banner::after {
+  background: url(/filament.webp) right 2% center / min(44%, 540px) auto
+    no-repeat;
+  filter: drop-shadow(0 14px 14px #030c2080);
+}
+.erp-banner header > div {
+  width: 100%;
+}
+.erp-banner h1 {
+  color: white;
+  font-size: clamp(30px, 3.3vw, 52px);
+  line-height: 1.12;
+  letter-spacing: -0.045em;
+  max-width: 56%;
+  font-weight: 550;
+}
+.erp-banner p {
+  color: #e1e9f8;
+}
+.erp-label {
+  color: var(--foil);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  font-weight: 650;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.erp-label::before {
+  content: "";
+  width: 28px;
+  height: 1px;
+  background: currentColor;
+}
+.erp-tile {
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--elevation);
+  border-radius: 17px;
+  transition:
+    box-shadow 0.2s,
+    border-color 0.2s;
+}
+.erp-tile:hover {
+  border-color: var(--accent-foreground);
+  box-shadow: 0 10px 26px #12449715;
+}
+.erp-tile:hover .tile-arrow {
+  color: var(--accent-foreground);
+}
+.erp-tile .tile-mark {
+  background: color-mix(in srgb, var(--accent) 52%, var(--card));
+  color: var(--accent-foreground);
+}
+@media (max-width: 1023px) {
+  .erp-banner::after {
+    background-position: right -65px center;
+    background-size: 310px;
+    mask-image: linear-gradient(90deg, transparent 55%, black 80%);
+  }
+}
+@media (max-width: 639px) {
+  .erp-banner::after {
+    background-position: right -56px top -8px;
+    background-size: 192px;
+    mask-image: linear-gradient(90deg, transparent 52%, black 78%);
+  }
+  .erp-banner h1 {
+    max-width: 67%;
+    font-size: 27px;
+  }
+  .erp-label {
+    font-size: 9px;
+    letter-spacing: 0.13em;
+    gap: 7px;
+  }
+  .erp-label::before {
+    width: 14px;
+  }
+}
+.erp-entry.panel {
+  padding: 0;
+  border-radius: 24px;
+  border-color: var(--line);
+  box-shadow: 0 20px 65px #09193917;
+}
+.erp-entry .erp-banner {
+  border-radius: 0;
+  box-shadow: none;
+}
+.erp-entry .erp-banner::after {
+  background-size: 111% auto;
+  background-position: left center;
+  mask-image: none;
+}
+.erp-entry h1 {
+  font-size: 30px;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+}
+.erp-entry .control,
+.erp-entry button[type="submit"] {
+  min-height: 46px;
+  border-radius: 10px;
+}
+.erp-entry button[type="submit"] {
+  background: linear-gradient(115deg, #193666, var(--primary));
+  color: white;
+}
+.erp-entry button[type="submit"]:hover {
+  filter: brightness(1.12);
+}
+.erp-entry button.absolute {
+  height: 100%;
+}
+.erp-banner h1 {
+  overflow-wrap: anywhere;
+}

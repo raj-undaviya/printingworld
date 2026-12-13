@@ -38,7 +38,7 @@ def create_organization(*, validated_data: dict[str, Any], actor: Any = None, ip
     org = Organization.objects.create(
         **data,
         address=Address(**address_data) if address_data else Address(),
-        tax_registration=TaxRegistration(**tax_data) if tax_data else TaxRegistration(),
+        tax_registration=None if "tax_registration" in validated_data and tax_data is None else TaxRegistration(**(tax_data or {})),
         audit=_build_audit(actor),
     )
 
@@ -104,7 +104,7 @@ def create_branch(*, validated_data: dict[str, Any], actor: Any = None, ip_addre
         **data,
         address=Address(**address_data) if address_data else Address(),
         capabilities=(
-            BranchCapabilities(**capabilities_data) if capabilities_data else BranchCapabilities()
+            None if "capabilities" in validated_data and capabilities_data is None else BranchCapabilities(**(capabilities_data or {}))
         ),
         audit=_build_audit(actor),
     )

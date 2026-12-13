@@ -1,4 +1,4 @@
--r base.txt
+-r requirements/base.txt
 
 gunicorn==27.0.1
 amqp==5.4.2
